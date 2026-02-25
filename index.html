@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Savvy Digital - Quizmaster</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 flex items-center justify-center h-screen">
+    <div class="bg-white p-8 rounded-2xl shadow-xl w-96 text-center">
+        <h1 class="text-3xl font-bold text-indigo-600 mb-2">Savvy Digital</h1>
+        <p class="text-gray-500 mb-6">Internal Quiz Platform</p>
+        
+        <input type="password" id="pinInput" placeholder="Masukkan PIN Quizmaster" 
+               class="w-full p-3 border border-gray-300 rounded-lg mb-4 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-center text-lg tracking-widest">
+        
+        <button onclick="login()" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-lg hover:bg-indigo-700 transition">
+            MASUK
+        </button>
+        <p id="errorMsg" class="text-red-500 text-sm mt-3 hidden">PIN Salah, Bro!</p>
+    </div>
+
+    <script>
+        function login() {
+            const pin = document.getElementById('pinInput').value;
+            // PIN default gue set "8899". Nanti lo bisa ganti sendiri angka di bawah ini
+            if(pin === "8899") {
+                window.location.href = "dashboard.html";
+            } else {
+                document.getElementById('errorMsg').classList.remove('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
