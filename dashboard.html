@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Savvy Digital</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 p-8">
+    <div class="max-w-4xl mx-auto bg-white p-8 rounded-2xl shadow-lg">
+        <h1 class="text-3xl font-bold text-indigo-600 mb-6 border-b pb-4">Quizmaster Dashboard</h1>
+        
+        <div class="mb-6">
+            <label class="block font-bold mb-2">Nama Ujian / Sertifikasi</label>
+            <input type="text" id="namaQuiz" class="w-full p-3 border rounded-lg" placeholder="Contoh: Sertifikasi SEO 2026">
+        </div>
+
+        <div id="soalContainer"></div>
+
+        <button onclick="tambahSoal()" class="bg-slate-200 text-slate-700 px-4 py-2 rounded-lg font-bold hover:bg-slate-300 transition mb-6">
+            + Tambah Soal
+        </button>
+
+        <div class="border-t pt-6 flex justify-between items-center">
+            <div class="text-lg font-bold">Total Bobot: <span id="totalBobot" class="text-indigo-600">0</span> / 100</div>
+            <button onclick="simpanKuis()" id="btnSimpan" class="bg-indigo-600 text-white px-8 py-3 rounded-lg font-bold hover:bg-indigo-700 transition opacity-50 cursor-not-allowed" disabled>
+                Simpan & Generate Link
+            </button>
+        </div>
+
+        <div id="resultLink" class="mt-6 p-4 bg-green-50 text-green-700 rounded-lg hidden">
+            Berhasil! Bagikan link ini ke staff: <br>
+            <a id="shareLink" href="#" target="_blank" class="font-bold underline break-all"></a>
+        </div>
+    </div>
+
+    <script>
+        // MASUKIN LINK GOOGLE SHEET LO DI BAWAH INI (Di dalam tanda kutip)
+        const GOOGLE_SCRIPT_URL = "TARUH_LINK_GOOGLE_APP_SCRIPT_LO_DISINI";
+        
+        let soalCount = 0;
+
+        function tambahSoal() {
+            soalCount++;
+            const div = document.createElement('div');
+            div.className = "bg-slate-50 p-4 border rounded-lg mb-4";
+            div.innerHTML = `
+                <h3 class="font-bold mb-2">Soal ${soalCount}</h3>
+                <textarea class="pertanyaan w-full p-2 border rounded mb-2" placeholder="Tulis pertanyaan..."></textarea>
+                <div class="grid grid-cols-2 gap-2 mb-2">
+                    <input type="text" class="opsiA p-2 border rounded" placeholder="Opsi A">
+                    <input type="text" class="opsiB p-2 border rounded" placeholder="Opsi B">
+                    <input type="text" class="opsiC p-2 border rounded" placeholder="Opsi C">
+                    <input type="text" class="opsiD p-2 border rounded" placeholder="Opsi D">
+                </div>
+                <div class="flex gap-4">
+                    <select class="kunci p-2 border rounded bg-white w-1/2">
+                        <option value="">Pilih Kunci Jawaban...</option>
+                        <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
+                    </select>
+                    <input type="number" class="bobot p-2 border rounded w-1/2" placeholder="Bobot Nilai (Misal: 20)" onchange="hitungBobot()">
+                </div>
+            `;
+            document.getElementById('soalContainer').appendChild(div);
+        }
+
+        function hitungBobot() {
+            let total = 0;
+            document.querySelectorAll('.bobot').forEach(input => {
+                total += Number(input.value) || 0;
+            });
+            document.getElementById('totalBobot').innerText = total;
+            
+            const btn = document.getElementById('btnSimpan');
+            if(total === 100 && document.getElementById('namaQuiz').value.trim() !== "") {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                btn.disabled = true;
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        async function simpanKuis() {
+            const btn = document.getElementById('btnSimpan');
+            btn.innerText = "Menyimpan...";
+            
+            let dataSoal = [];
+            document.querySelectorAll('#soalContainer > div').forEach(div => {
+                dataSoal.push({
+                    pertanyaan: div.querySelector('.pertanyaan').value,
+                    tipe: "PG",
+                    opsiA: div.querySelector('.opsiA').value,
+                    opsiB: div.querySelector('.opsiB').value,
+                    opsiC: div.querySelector('.opsiC').value,
+                    opsiD: div.querySelector('.opsiD').value,
+                    kunci: div.querySelector('.kunci').value,
+                    bobot: div.querySelector('.bobot').value
+                });
+            });
+
+            const payload = {
+                action: "save_quiz",
+                namaQuiz: document.getElementById('namaQuiz').value,
+                soal: dataSoal
+            };
+
+            try {
+                const response = await fetch(GOOGLE_SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                
+                // Bikin Link
+                const currentUrl = window.location.href.replace('dashboard.html', '');
+                const finalLink = `${currentUrl}take.html?id=${result.idQuiz}`;
+                
+                document.getElementById('shareLink').href = finalLink;
+                document.getElementById('shareLink').innerText = finalLink;
+                document.getElementById('resultLink').classList.remove('hidden');
+                btn.innerText = "Tersimpan!";
+            } catch (error) {
+                alert("Gagal simpan! Pastikan link Google Script udah bener.");
+                btn.innerText = "Simpan & Generate Link";
+            }
+        }
+        
+        // Auto tambah 1 soal pas pertama buka
+        tambahSoal();
+    </script>
+</body>
+</html>
