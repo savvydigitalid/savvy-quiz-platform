@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ujian - Savvy Digital</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+<body class="bg-slate-50 p-4 md:p-8">
+    <div id="quizContainer" class="max-w-3xl mx-auto bg-white p-8 rounded-2xl shadow-lg">
+        <h1 class="text-3xl font-bold text-indigo-600 mb-2 border-b pb-4">Savvy Digital Assessment</h1>
+        
+        <div class="mb-6 mt-4">
+            <label class="block font-bold mb-2">Nama Lengkap Anda</label>
+            <input type="text" id="namaStaff" class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-indigo-500" placeholder="Masukkan nama Anda...">
+        </div>
+
+        <div id="loading" class="text-center py-10 font-bold text-gray-500">Memuat soal ujian...</div>
+        
+        <div id="formSoal" class="hidden">
+            </div>
+
+        <button id="btnSubmit" onclick="submitUjian()" class="w-full mt-8 bg-indigo-600 text-white px-8 py-3 rounded-lg font-bold hover:bg-indigo-700 transition hidden">
+            SUBMIT JAWABAN
+        </button>
+    </div>
+
+    <div id="successContainer" class="max-w-xl mx-auto bg-white p-10 rounded-2xl shadow-lg text-center hidden mt-20">
+        <h2 class="text-4xl font-bold text-green-500 mb-4">Ujian Selesai! 🎉</h2>
+        <p class="text-gray-600 mb-2">Jawaban kamu sudah terekam di sistem Savvy Digital.</p>
+        <p class="font-bold text-lg mb-6">Nilai Akhir Kamu: <span id="nilaiAkhirLabel" class="text-3xl text-indigo-600 block mt-2">0</span></p>
+        <p class="text-sm text-gray-400">Silakan tutup halaman ini.</p>
+    </div>
+
+    <script>
+        // MASUKIN LINK GOOGLE SCRIPT LO DI SINI
+        const GOOGLE_SCRIPT_URL = "TARUH_LINK_GOOGLE_APP_SCRIPT_LO_DISINI";
+        
+        // Ambil ID Kuis dari URL (misal: take.html?id=Q-12345)
+        const urlParams = new URLSearchParams(window.location.search);
+        const idQuiz = urlParams.get('id');
+        
+        let statusCheat = "Aman";
+        let hasSubmitted = false;
+
+        // FITUR ANTI-CHEAT DEWA (Pantau Ganti Tab / Minimize)
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && !hasSubmitted) triggerCheat();
+        });
+        window.addEventListener('blur', () => {
+            if (!hasSubmitted) triggerCheat();
+        });
+
+        function triggerCheat() {
+            if(statusCheat === "Aman") {
+                statusCheat = "Curang (Ganti Tab/Minimize)";
+                alert("⚠️ PELANGGARAN TERDETEKSI! Anda keluar dari halaman ujian. Sistem akan mengunci dan men-submit otomatis dengan nilai 0.");
+                submitUjian();
+            }
+        }
+
+        // Load Soal dari Google Sheet
+        async function loadSoal() {
+            if(!idQuiz) {
+                document.getElementById('loading').innerText = "Link Tidak Valid! Tidak ada ID Ujian.";
+                return;
+            }
+
+            try {
+                const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=get_quiz&id=${idQuiz}`);
+                const data = await res.json();
+                
+                if(data.data.length === 0) {
+                    document.getElementById('loading').innerText = "Kuis tidak ditemukan.";
+                    return;
+                }
+
+                let htmlContent = "";
+                data.data.forEach((soal, index) => {
+                    htmlContent += `
+                        <div class="mb-6 p-4 bg-slate-50 border rounded-lg soal-block" data-pertanyaan="${soal.pertanyaan}">
+                            <p class="font-bold mb-3">${index + 1}. ${soal.pertanyaan}</p>
+                            <div class="space-y-2">
+                                <label class="flex items-center space-x-3 cursor-pointer"><input type="radio" name="soal_${index}" value="A" class="w-5 h-5 text-indigo-600"> <span>${soal.opsiA}</span></label>
+                                <label class="flex items-center space-x-3 cursor-pointer"><input type="radio" name="soal_${index}" value="B" class="w-5 h-5 text-indigo-600"> <span>${soal.opsiB}</span></label>
+                                <label class="flex items-center space-x-3 cursor-pointer"><input type="radio" name="soal_${index}" value="C" class="w-5 h-5 text-indigo-600"> <span>${soal.opsiC}</span></label>
+                                <label class="flex items-center space-x-3 cursor-pointer"><input type="radio" name="soal_${index}" value="D" class="w-5 h-5 text-indigo-600"> <span>${soal.opsiD}</span></label>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                document.getElementById('formSoal').innerHTML = htmlContent;
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('formSoal').classList.remove('hidden');
+                document.getElementById('btnSubmit').classList.remove('hidden');
+
+            } catch (error) {
+                document.getElementById('loading').innerText = "Gagal memuat soal. Cek koneksi internet.";
+            }
+        }
+
+        // Kirim Jawaban
+        async function submitUjian() {
+            const nama = document.getElementById('namaStaff').value.trim();
+            if(!nama && statusCheat === "Aman") {
+                alert("Isi nama lengkap dulu, Bro!");
+                return;
+            }
+
+            hasSubmitted = true;
+            document.getElementById('btnSubmit').innerText = "Menyimpan Jawaban...";
+            document.getElementById('btnSubmit').disabled = true;
+
+            let jawabanStaff = [];
+            document.querySelectorAll('.soal-block').forEach((block, index) => {
+                const pertanyaan = block.getAttribute('data-pertanyaan');
+                const radioTerpilih = document.querySelector(`input[name="soal_${index}"]:checked`);
+                jawabanStaff.push({
+                    pertanyaan: pertanyaan,
+                    jawaban: radioTerpilih ? radioTerpilih.value : "-"
+                });
+            });
+
+            const payload = {
+                action: "submit_answer",
+                idQuiz: idQuiz,
+                namaStaff: nama || "Tanpa Nama",
+                jawaban: jawabanStaff,
+                statusCheat: statusCheat
+            };
+
+            try {
+                const response = await fetch(GOOGLE_SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                
+                // Transisi Tampilan Dopamine Sparks
+                document.getElementById('quizContainer').classList.add('hidden');
+                document.getElementById('successContainer').classList.remove('hidden');
+                document.getElementById('nilaiAkhirLabel').innerText = result.nilai;
+
+                // Tembak Confetti kalau nilainya di atas 0 dan aman
+                if(statusCheat === "Aman" && result.nilai > 0) {
+                    confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+                } else if (statusCheat !== "Aman") {
+                    document.getElementById('successContainer').innerHTML = `
+                        <h2 class="text-4xl font-bold text-red-600 mb-4">FAILED! ❌</h2>
+                        <p class="text-gray-600">Aktivitas mencurigakan terdeteksi. Nilai Anda 0.</p>
+                    `;
+                }
+            } catch (error) {
+                alert("Gagal submit! Hubungi Quizmaster.");
+            }
+        }
+
+        // Jalankan pas halaman kebuka
+        loadSoal();
+    </script>
+</body>
+</html>
